@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Relay Web Proxy</title>
+    <meta
+      name="description"
+      content="A clean dark-mode client-side web proxy browser built with HTML, CSS, and JavaScript."
+    />
+    <meta property="og:title" content="Relay Web Proxy" />
+    <meta
+      property="og:description"
+      content="A clean dark-mode client-side web proxy browser built with HTML, CSS, and JavaScript."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Top Browser Chrome -->
+      <header class="top-bar">
+        <div class="top-bar-row">
+          <!-- Zone 1: Brand & History Navigation -->
+          <div class="nav-cluster">
+            <button
+              type="button"
+              id="btn-home"
+              class="brand-btn"
+              title="Return to Relay start page"
+            >
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <span class="brand-name">Relay</span>
+            </button>
+
+            <div class="nav-buttons">
+              <button
+                type="button"
+                id="btn-back"
+                class="icon-btn"
+                aria-label="Back"
+                title="Back (Alt + Left)"
+                disabled
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m12 19-7-7 7-7" />
+                  <path d="M19 12H5" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                id="btn-forward"
+                class="icon-btn"
+                aria-label="Forward"
+                title="Forward (Alt + Right)"
+                disabled
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                id="btn-reload"
+                class="icon-btn"
+                aria-label="Reload page"
+                title="Reload page (Alt + R)"
+                disabled
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+                  <path d="M21 3v5h-5" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                id="btn-stop"
+                class="icon-btn hidden"
+                aria-label="Stop loading"
+                title="Stop loading (Esc)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Zone 2: Address Bar -->
+          <form id="address-form" class="address-form" novalidate>
+            <div class="address-input-wrap">
+              <span id="protocol-icon" class="protocol-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                  <path d="M2 12h20" />
+                </svg>
+              </span>
+
+              <input
+                type="text"
+                id="address-input"
+                class="address-input"
+                placeholder="Enter a URL (e.g. https://example.com)"
+                aria-label="Target URL"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+              />
+
+              <div class="address-actions">
+                <kbd id="shortcut-hint" class="kbd-hint">Ctrl+L</kbd>
+                <button
+                  type="button"
+                  id="btn-clear-input"
+                  class="mini-icon-btn hidden"
+                  aria-label="Clear address bar"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  id="btn-bookmark-toggle"
+                  class="mini-icon-btn hidden"
+                  aria-label="Bookmark this URL"
+                  title="Bookmark URL (Alt + B)"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" id="btn-go" class="primary-btn">Go</button>
+          </form>
+
+          <!-- Zone 3: Drawer Controls -->
+          <div class="drawer-controls">
+            <button
+              type="button"
+              id="btn-drawer-history"
+              class="drawer-btn"
+              title="History (Alt + H)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M12 7v5l4 2" />
+              </svg>
+              <span class="drawer-btn-label">History</span>
+              <span id="history-count" class="count-text hidden"></span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-drawer-inspector"
+              class="drawer-btn"
+              title="Response Headers & Info"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M15 3v18" />
+              </svg>
+              <span class="drawer-btn-label">Headers</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-drawer-logs"
+              class="drawer-btn"
+              title="Status Logs"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4" />
+                <path d="M19 17V5a2 2 0 0 0-2-2H4" />
+              </svg>
+              <span class="drawer-btn-label">Logs</span>
+              <span id="logs-alert-count" class="count-text alert hidden"></span>
+            </button>
+          </div>
+        </div>
+
+        <p id="input-error" class="input-error hidden" role="alert"></p>
+
+        <div
+          id="top-progress"
+          class="top-progress hidden"
+          role="progressbar"
+          aria-label="Loading proxied page"
+        >
+          <div class="top-progress-bar"></div>
+        </div>
+      </header>
+
+      <!-- Options Bar -->
+      <div class="options-bar">
+        <div class="options-controls">
+          <button
+            type="button"
+            id="toggle-cookies"
+            role="switch"
+            aria-checked="true"
+            class="toggle-btn active"
+            title="Omit credentials and strip cookie metadata when fetching"
+          >
+            <span>Disable Cookies</span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </button>
+
+          <button
+            type="button"
+            id="toggle-scripts"
+            role="switch"
+            aria-checked="false"
+            class="toggle-btn"
+            title="Remove upstream JavaScript tags and inline event handlers"
+          >
+            <span>Block Scripts</span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </button>
+
+          <button
+            type="button"
+            id="toggle-referrer"
+            role="switch"
+            aria-checked="true"
+            class="toggle-btn active"
+            title="Use no-referrer policy on outbound requests and assets"
+          >
+            <span>Strip Referrer</span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </button>
+
+          <span class="bar-divider" aria-hidden="true"></span>
+
+          <label class="transport-label" for="transport-select">
+            <span>Mode</span>
+            <select id="transport-select" class="transport-select" title="Client-side fetch transport mode">
+              <option value="auto">Auto (Direct + Relay)</option>
+              <option value="direct">Direct Fetch</option>
+              <option value="relay">CORS Relay</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            id="btn-clear-history"
+            class="action-btn"
+            disabled
+          >
+            Clear History
+          </button>
+        </div>
+
+        <div id="response-meta" class="response-meta">
+          <span class="meta-muted">Ready</span>
+        </div>
+      </div>
+
+      <!-- Quick Bookmark & Recent History Bar -->
+      <nav
+        id="quick-access-bar"
+        class="quick-access-bar"
+        aria-label="Bookmarks and recent history"
+      ></nav>
+
+      <!-- Main Workspace -->
+      <div class="workspace">
+        <main id="viewport-main" class="viewport-main" aria-busy="false">
+          <!-- Dismissible HTTP Warning Banner -->
+          <div id="warning-banner" class="warning-banner hidden" role="alert">
+            <div class="warning-banner-text">
+              <span id="warning-banner-message"></span>
+            </div>
+            <div class="warning-banner-actions">
+              <button type="button" id="btn-warning-logs" class="link-btn">Status Logs</button>
+              <button type="button" id="btn-dismiss-warning" class="mini-icon-btn" aria-label="Dismiss warning">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Start View -->
+          <section id="start-view" class="start-view">
+            <div class="start-container">
+              <div class="start-hero">
+                <p class="start-kicker">Relay Web Proxy</p>
+                <h1 class="start-title">Fetch and inspect web pages directly in the browser.</h1>
+                <p class="start-subtitle">
+                  Enter any public HTTP or HTTPS address above. Client-side JavaScript validates
+                  the target, retrieves the document, inlines rewritten CSS assets, and renders
+                  the page inside a sandboxed viewport.
+                </p>
+              </div>
+
+              <div class="start-section">
+                <h2 class="section-heading">Quick Destinations</h2>
+                <div id="sample-destinations" class="destinations-grid"></div>
+              </div>
+
+              <div class="capabilities-grid">
+                <div class="capability-item">
+                  <h3 class="capability-title">Relative URL & CSS Rewriting</h3>
+                  <p class="capability-desc">
+                    Resolves relative links, images, srcset attributes, and CSS url() imports
+                    so styles and assets render cleanly inside the frame.
+                  </p>
+                </div>
+                <div class="capability-item">
+                  <h3 class="capability-title">Client Privacy Controls</h3>
+                  <p class="capability-desc">
+                    Disable credentials, strip upstream scripts and inline handlers, omit
+                    referrers, and manage local bookmarks and history.
+                  </p>
+                </div>
+                <div class="capability-item">
+                  <h3 class="capability-title">CORS & Policy Diagnostics</h3>
+                  <p class="capability-desc">
+                    Blocks private/loopback addresses, catches request timeouts, and logs every
+                    blocked or failed request without exposing sensitive internals.
+                  </p>
+                </div>
+              </div>
+
+              <div class="shortcuts-row">
+                <span class="shortcuts-label">Shortcuts</span>
+                <span><kbd>Ctrl/Cmd + L</kbd> Focus URL</span>
+                <span><kbd>Enter</kbd> Navigate</span>
+                <span><kbd>Alt + &larr; / &rarr;</kbd> Back / Forward</span>
+                <span><kbd>Alt + B</kbd> Bookmark</span>
+                <span><kbd>Esc</kbd> Stop / Close</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Error View -->
+          <section id="error-view" class="error-view hidden" role="alert">
+            <div class="error-card">
+              <div class="error-header">
+                <div class="error-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                    <path d="M12 9v4" />
+                    <path d="M12 17h.01" />
+                  </svg>
+                </div>
+                <div>
+                  <div id="error-code" class="error-code"></div>
+                  <h2 id="error-heading" class="error-heading">Unable to load this site</h2>
+                </div>
+              </div>
+
+              <p id="error-message" class="error-message"></p>
+              <p id="error-guidance" class="error-guidance"></p>
+              <div id="error-url" class="error-url"></div>
+
+              <div class="error-actions">
+                <button type="button" id="btn-error-retry" class="primary-btn">Try Again</button>
+                <button type="button" id="btn-error-back" class="secondary-btn hidden">Previous Page</button>
+                <button type="button" id="btn-error-logs" class="secondary-btn">Status Logs</button>
+                <button type="button" id="btn-error-home" class="secondary-btn">Start Page</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Sandboxed Proxied Frame -->
+          <div id="frame-container" class="frame-container hidden">
+            <iframe
+              id="proxy-frame"
+              title="Proxied Web Page"
+              sandbox="allow-scripts allow-forms allow-popups"
+              referrerpolicy="no-referrer"
+            ></iframe>
+
+            <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
+              <div class="spinner" aria-hidden="true"></div>
+              <p id="loading-host" class="loading-host"></p>
+              <p id="loading-url" class="loading-url"></p>
+              <p id="loading-timer" class="loading-timer"></p>
+              <button type="button" id="btn-cancel-load" class="secondary-btn">Cancel Request</button>
+            </div>
+          </div>
+        </main>
+
+        <!-- Side Drawer: History / Headers / Status Logs -->
+        <aside id="inspector-drawer" class="inspector-drawer hidden" aria-label="Inspector panel">
+          <div class="drawer-header">
+            <div class="drawer-tabs" role="tablist">
+              <button type="button" id="tab-history" role="tab" aria-selected="true" class="drawer-tab active">
+                History
+              </button>
+              <button type="button" id="tab-inspector" role="tab" aria-selected="false" class="drawer-tab">
+                Headers
+              </button>
+              <button type="button" id="tab-logs" role="tab" aria-selected="false" class="drawer-tab">
+                Status Logs
+              </button>
+            </div>
+            <button type="button" id="btn-close-drawer" class="mini-icon-btn" aria-label="Close panel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- History Panel -->
+          <div id="panel-history" class="drawer-panel">
+            <div class="panel-toolbar">
+              <input
+                type="text"
+                id="history-filter"
+                class="panel-search"
+                placeholder="Filter visited URLs..."
+                aria-label="Filter history"
+              />
+              <button type="button" id="btn-drawer-clear-history" class="secondary-btn-sm" disabled>
+                Clear
+              </button>
+            </div>
+            <div id="history-list" class="panel-scroll"></div>
+          </div>
+
+          <!-- Headers Panel -->
+          <div id="panel-inspector" class="drawer-panel hidden">
+            <div id="inspector-content" class="panel-scroll"></div>
+          </div>
+
+          <!-- Status Logs Panel -->
+          <div id="panel-logs" class="drawer-panel hidden">
+            <div class="panel-toolbar">
+              <div class="log-filter-group">
+                <button type="button" data-log-filter="all" class="log-filter-btn active">All</button>
+                <button type="button" data-log-filter="blocked" class="log-filter-btn">Blocked</button>
+                <button type="button" data-log-filter="errors" class="log-filter-btn">Errors</button>
+              </div>
+              <button type="button" id="btn-clear-logs" class="secondary-btn-sm" disabled>
+                Clear
+              </button>
+            </div>
+            <div id="logs-list" class="panel-scroll"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "Relay Web Proxy",
+  "description": "A clean dark-mode web proxy browser with URL rewriting, header sanitization, cookie isolation, and request inspection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
