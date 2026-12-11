@@ -17,7 +17,9 @@ import {
 } from './storage.js';
 import {
   extractHost,
+  extractPageExcerpt,
   getErrorGuidance,
+  renderAiChat,
   renderHistoryList,
   renderInspectorContent,
   renderQuickAccessBar,
@@ -36,8 +38,12 @@ const state = {
   navIndex: -1,
   telemetry: null,
   fatalError: null,
-  activeDrawer: null, // 'history' | 'inspector' | 'logs' | null
+  pageContext: null,
+  activeDrawer: null, // 'history' | 'inspector' | 'logs' | 'ai' | null
   logFilter: 'all', // 'all' | 'blocked' | 'errors'
+  aiMessages: [], // Array<{ role: 'user' | 'model', text: string, isError?: boolean }>
+  isAiLoading: false,
+  aiAbortController: null,
   abortController: null,
   timerInterval: null,
 };
@@ -61,6 +67,7 @@ const el = {
   btnDrawerHistory: document.getElementById('btn-drawer-history'),
   btnDrawerInspector: document.getElementById('btn-drawer-inspector'),
   btnDrawerLogs: document.getElementById('btn-drawer-logs'),
+  btnDrawerAi: document.getElementById('btn-drawer-ai'),
   historyCount: document.getElementById('history-count'),
   logsAlertCount: document.getElementById('logs-alert-count'),
 
@@ -104,10 +111,12 @@ const el = {
   tabHistory: document.getElementById('tab-history'),
   tabInspector: document.getElementById('tab-inspector'),
   tabLogs: document.getElementById('tab-logs'),
+  tabAi: document.getElementById('tab-ai'),
   btnCloseDrawer: document.getElementById('btn-close-drawer'),
   panelHistory: document.getElementById('panel-history'),
   panelInspector: document.getElementById('panel-inspector'),
   panelLogs: document.getElementById('panel-logs'),
+  panelAi: document.getElementById('panel-ai'),
   historyFilter: document.getElementById('history-filter'),
   btnDrawerClearHistory: document.getElementById('btn-drawer-clear-history'),
   historyList: document.getElementById('history-list'),
@@ -115,6 +124,12 @@ const el = {
   btnClearLogs: document.getElementById('btn-clear-logs'),
   logsList: document.getElementById('logs-list'),
   logFilterButtons: document.querySelectorAll('[data-log-filter]'),
+  aiContextTarget: document.getElementById('ai-context-target'),
+  btnClearAi: document.getElementById('btn-clear-ai'),
+  aiMessages: document.getElementById('ai-messages'),
+  aiForm: document.getElementById('ai-form'),
+  aiInput: document.getElementById('ai-input'),
+  btnAiSend: document.getElementById('btn-ai-send'),
 };
 
 function getCurrentBookmarkTarget() {
@@ -222,20 +237,24 @@ function syncDrawer() {
   el.btnDrawerHistory.classList.toggle('active', state.activeDrawer === 'history');
   el.btnDrawerInspector.classList.toggle('active', state.activeDrawer === 'inspector');
   el.btnDrawerLogs.classList.toggle('active', state.activeDrawer === 'logs');
+  el.btnDrawerAi.classList.toggle('active', state.activeDrawer === 'ai');
 
   if (!open) return;
 
   el.tabHistory.classList.toggle('active', state.activeDrawer === 'history');
   el.tabInspector.classList.toggle('active', state.activeDrawer === 'inspector');
   el.tabLogs.classList.toggle('active', state.activeDrawer === 'logs');
+  el.tabAi.classList.toggle('active', state.activeDrawer === 'ai');
 
   el.tabHistory.setAttribute('aria-selected', String(state.activeDrawer === 'history'));
   el.tabInspector.setAttribute('aria-selected', String(state.activeDrawer === 'inspector'));
   el.tabLogs.setAttribute('aria-selected', String(state.activeDrawer === 'logs'));
+  el.tabAi.setAttribute('aria-selected', String(state.activeDrawer === 'ai'));
 
   el.panelHistory.classList.toggle('hidden', state.activeDrawer !== 'history');
   el.panelInspector.classList.toggle('hidden', state.activeDrawer !== 'inspector');
   el.panelLogs.classList.toggle('hidden', state.activeDrawer !== 'logs');
+  el.panelAi.classList.toggle('hidden', state.activeDrawer !== 'ai');
 
   if (state.activeDrawer === 'history') {
     renderHistoryList(el.historyList, state.history, el.historyFilter.value, (url) => {
@@ -245,6 +264,16 @@ function syncDrawer() {
     renderInspectorContent(el.inspectorContent, state.telemetry);
   } else if (state.activeDrawer === 'logs') {
     renderStatusLogs(el.logsList, getStatusLogs(), state.logFilter);
+  } else if (state.activeDrawer === 'ai') {
+    el.btnClearAi.disabled = state.aiMessages.length === 0 && !state.isAiLoading;
+    el.btnAiSend.disabled = state.isAiLoading;
+    el.btnAiSend.textContent = state.isAiLoading ? 'Sending...' : 'Send';
+    renderAiChat(el.aiContextTarget, el.aiMessages, {
+      messages: state.aiMessages,
+      isThinking: state.isAiLoading,
+      pageContext: state.pageContext,
+      onStarterClick: (promptText) => sendAiMessage(promptText),
+    });
   }
 }
 
@@ -410,6 +439,7 @@ async function navigateTo(rawInput, { pushStack = true } = {}) {
 
   if (!outcome.ok) {
     state.fatalError = outcome.telemetry;
+    state.pageContext = null;
     syncAll();
     return;
   }
@@ -422,6 +452,12 @@ async function navigateTo(rawInput, { pushStack = true } = {}) {
       state.navStack[state.navIndex] = outcome.telemetry.finalUrl;
     }
   }
+
+  state.pageContext = extractPageExcerpt(
+    outcome.srcdocHtml,
+    outcome.telemetry.finalUrl || displayUrl,
+    outcome.telemetry.title
+  );
 
   if (outcome.telemetry.error) {
     showWarningBanner(outcome.telemetry.error);
@@ -452,6 +488,7 @@ function goHome() {
   state.activeUrl = null;
   state.fatalError = null;
   state.telemetry = null;
+  state.pageContext = null;
   el.addressInput.value = '';
   el.proxyFrame.removeAttribute('srcdoc');
   setInputError(null);
@@ -479,6 +516,71 @@ function reloadActive() {
 function toggleDrawer(tab) {
   state.activeDrawer = state.activeDrawer === tab ? null : tab;
   syncAll();
+  if (state.activeDrawer === 'ai') {
+    window.setTimeout(() => el.aiInput.focus(), 0);
+  }
+}
+
+async function sendAiMessage(rawText) {
+  const promptText = String(rawText ?? el.aiInput.value).trim();
+  if (!promptText || state.isAiLoading) return;
+
+  if (state.activeDrawer !== 'ai') {
+    state.activeDrawer = 'ai';
+  }
+
+  el.aiInput.value = '';
+  state.aiMessages = [...state.aiMessages, { role: 'user', text: promptText }];
+  state.isAiLoading = true;
+
+  if (state.aiAbortController) {
+    state.aiAbortController.abort();
+  }
+  const controller = new AbortController();
+  state.aiAbortController = controller;
+  syncDrawer();
+
+  try {
+    const historyPayload = state.aiMessages
+      .filter((m) => !m.isError)
+      .slice(-16)
+      .map((m) => ({ role: m.role, text: m.text }));
+
+    const response = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: historyPayload,
+        pageContext: state.pageContext,
+      }),
+      signal: controller.signal,
+    });
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.error || `AI request failed (${response.status}).`);
+    }
+
+    state.aiMessages = [
+      ...state.aiMessages,
+      { role: 'model', text: payload.reply || 'No response text returned.' },
+    ];
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      return;
+    }
+    const message =
+      err instanceof Error && err.message
+        ? err.message
+        : 'Unable to reach the AI assistant right now.';
+    state.aiMessages = [...state.aiMessages, { role: 'model', text: message, isError: true }];
+  } finally {
+    if (state.aiAbortController === controller) {
+      state.aiAbortController = null;
+      state.isAiLoading = false;
+      syncDrawer();
+    }
+  }
 }
 
 function toggleCurrentBookmark() {
@@ -586,6 +688,7 @@ el.btnClearLogs.addEventListener('click', () => {
 el.btnDrawerHistory.addEventListener('click', () => toggleDrawer('history'));
 el.btnDrawerInspector.addEventListener('click', () => toggleDrawer('inspector'));
 el.btnDrawerLogs.addEventListener('click', () => toggleDrawer('logs'));
+el.btnDrawerAi.addEventListener('click', () => toggleDrawer('ai'));
 el.tabHistory.addEventListener('click', () => {
   state.activeDrawer = 'history';
   syncAll();
@@ -598,9 +701,36 @@ el.tabLogs.addEventListener('click', () => {
   state.activeDrawer = 'logs';
   syncAll();
 });
+el.tabAi.addEventListener('click', () => {
+  state.activeDrawer = 'ai';
+  syncAll();
+  el.aiInput.focus();
+});
 el.btnCloseDrawer.addEventListener('click', () => {
   state.activeDrawer = null;
   syncAll();
+});
+
+el.btnClearAi.addEventListener('click', () => {
+  if (state.aiAbortController) {
+    state.aiAbortController.abort();
+    state.aiAbortController = null;
+  }
+  state.isAiLoading = false;
+  state.aiMessages = [];
+  syncDrawer();
+});
+
+el.aiForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  sendAiMessage();
+});
+
+el.aiInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendAiMessage();
+  }
 });
 
 el.historyFilter.addEventListener('input', () => {
@@ -706,6 +836,9 @@ window.addEventListener('keydown', (e) => {
     } else if (e.key.toLowerCase() === 'b') {
       e.preventDefault();
       toggleCurrentBookmark();
+    } else if (e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      toggleDrawer('ai');
     }
   }
 });

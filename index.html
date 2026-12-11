@@ -199,6 +199,23 @@
               <span class="drawer-btn-label">Logs</span>
               <span id="logs-alert-count" class="count-text alert hidden"></span>
             </button>
+
+            <button
+              type="button"
+              id="btn-drawer-ai"
+              class="drawer-btn"
+              title="AI Bot (Alt + A)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 8V4H8" />
+                <rect width="16" height="12" x="4" y="8" rx="2" />
+                <path d="M2 14h2" />
+                <path d="M20 14h2" />
+                <path d="M15 13v2" />
+                <path d="M9 13v2" />
+              </svg>
+              <span class="drawer-btn-label">AI Bot</span>
+            </button>
           </div>
         </div>
 
@@ -353,6 +370,7 @@
                 <span><kbd>Enter</kbd> Navigate</span>
                 <span><kbd>Alt + &larr; / &rarr;</kbd> Back / Forward</span>
                 <span><kbd>Alt + B</kbd> Bookmark</span>
+                <span><kbd>Alt + A</kbd> AI Bot</span>
                 <span><kbd>Esc</kbd> Stop / Close</span>
               </div>
             </div>
@@ -418,7 +436,10 @@
                 Headers
               </button>
               <button type="button" id="tab-logs" role="tab" aria-selected="false" class="drawer-tab">
-                Status Logs
+                Logs
+              </button>
+              <button type="button" id="tab-ai" role="tab" aria-selected="false" class="drawer-tab">
+                AI Bot
               </button>
             </div>
             <button type="button" id="btn-close-drawer" class="mini-icon-btn" aria-label="Close panel">
@@ -464,6 +485,35 @@
               </button>
             </div>
             <div id="logs-list" class="panel-scroll"></div>
+          </div>
+
+          <!-- AI Assistant Panel -->
+          <div id="panel-ai" class="drawer-panel hidden">
+            <div class="panel-toolbar">
+              <div id="ai-context-bar" class="ai-context-bar">
+                <span class="ai-context-label">AI Bot</span>
+                <span id="ai-context-target" class="ai-context-target">No page loaded</span>
+              </div>
+              <button type="button" id="btn-clear-ai" class="secondary-btn-sm" disabled>
+                Clear
+              </button>
+            </div>
+
+            <div id="ai-messages" class="ai-messages" aria-live="polite"></div>
+
+            <form id="ai-form" class="ai-composer">
+              <textarea
+                id="ai-input"
+                class="ai-input"
+                rows="2"
+                placeholder="Ask Relay AI about the loaded page or anything else..."
+                aria-label="Message Relay AI"
+              ></textarea>
+              <div class="ai-composer-footer">
+                <span class="ai-composer-hint">Enter to send · Shift+Enter for newline</span>
+                <button type="submit" id="btn-ai-send" class="primary-btn">Send</button>
+              </div>
+            </form>
           </div>
         </aside>
       </div>

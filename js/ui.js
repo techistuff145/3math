@@ -537,3 +537,151 @@ export function renderStatusLogs(container, logs, activeFilter) {
     container.appendChild(row);
   }
 }
+
+/**
+ * Extracts a clean plain-text excerpt from proxied HTML so the AI Bot
+ * can answer questions about the currently loaded page without leaking markup.
+ */
+export function extractPageExcerpt(html, url, title) {
+  if (!html || typeof html !== 'string') return null;
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    const removable = doc.querySelectorAll('script, style, noscript, svg, template');
+    for (const node of removable) {
+      node.remove();
+    }
+    const rawText = (doc.body ? doc.body.textContent : doc.documentElement?.textContent) || '';
+    const cleanedText = rawText.replace(/\s+/g, ' ').trim().slice(0, 6000);
+    const resolvedTitle =
+      (title && title.trim()) ||
+      (doc.title && doc.title.trim()) ||
+      extractHost(url || '');
+
+    return {
+      url: url || '',
+      title: resolvedTitle,
+      excerpt: cleanedText,
+    };
+  } catch {
+    return url ? { url, title: title || extractHost(url), excerpt: '' } : null;
+  }
+}
+
+function appendFormattedText(container, text) {
+  const parts = String(text || '').split(/(`[^`\n]+`)/g);
+  for (const part of parts) {
+    if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+      const code = document.createElement('code');
+      code.className = 'ai-inline-code';
+      code.textContent = part.slice(1, -1);
+      container.appendChild(code);
+    } else if (part) {
+      container.appendChild(document.createTextNode(part));
+    }
+  }
+}
+
+/**
+ * Renders the AI Assistant context header and chat messages safely without innerHTML.
+ */
+export function renderAiChat(
+  contextTargetEl,
+  messagesEl,
+  { messages, isThinking, pageContext, onStarterClick }
+) {
+  if (pageContext && pageContext.url) {
+    const host = extractHost(pageContext.url);
+    contextTargetEl.textContent =
+      pageContext.title && pageContext.title !== host
+        ? `${pageContext.title} (${host})`
+        : host;
+    contextTargetEl.title = pageContext.url;
+  } else {
+    contextTargetEl.textContent = 'General chat · No page loaded';
+    contextTargetEl.title = '';
+  }
+
+  messagesEl.replaceChildren();
+
+  if (messages.length === 0 && !isThinking) {
+    const welcome = document.createElement('div');
+    welcome.className = 'ai-welcome';
+
+    const title = document.createElement('p');
+    title.className = 'ai-welcome-title';
+    title.textContent = pageContext && pageContext.url
+      ? `Ask about ${extractHost(pageContext.url)}`
+      : 'Relay AI Assistant';
+
+    const desc = document.createElement('p');
+    desc.className = 'ai-welcome-desc';
+    desc.textContent = pageContext && pageContext.url
+      ? 'I can summarize this proxied page, pull out key points, or help troubleshoot loading and CORS issues.'
+      : 'Load any page through the proxy to ask questions about its content, or chat about web requests and proxy diagnostics.';
+
+    const starters = document.createElement('div');
+    starters.className = 'ai-starters';
+
+    const prompts = pageContext && pageContext.url
+      ? [
+          'Summarize this page in 3 bullet points.',
+          'What are the main takeaways and links or actions on this page?',
+          'Explain any privacy or script considerations for this site.',
+        ]
+      : [
+          'How does Relay rewrite relative links and CSS assets?',
+          'Why do some sites fail in Direct Fetch mode and need CORS Relay?',
+          'Suggest a few public sites to test proxy rendering.',
+        ];
+
+    for (const promptText of prompts) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ai-starter-btn';
+      btn.textContent = promptText;
+      btn.addEventListener('click', () => onStarterClick(promptText));
+      starters.appendChild(btn);
+    }
+
+    welcome.append(title, desc, starters);
+    messagesEl.appendChild(welcome);
+    return;
+  }
+
+  for (const msg of messages) {
+    const card = document.createElement('div');
+    const roleClass = msg.isError ? 'error' : msg.role === 'user' ? 'user' : 'assistant';
+    card.className = `ai-msg ${roleClass}`;
+
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'ai-msg-role';
+    roleLabel.textContent = msg.isError ? 'Error' : msg.role === 'user' ? 'You' : 'Relay AI';
+
+    const body = document.createElement('div');
+    body.className = 'ai-msg-body';
+    appendFormattedText(body, msg.text);
+
+    card.append(roleLabel, body);
+    messagesEl.appendChild(card);
+  }
+
+  if (isThinking) {
+    const pending = document.createElement('div');
+    pending.className = 'ai-msg thinking';
+
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'ai-msg-role';
+    roleLabel.textContent = 'Relay AI';
+
+    const body = document.createElement('div');
+    body.className = 'ai-msg-body';
+    body.textContent = 'Thinking...';
+
+    pending.append(roleLabel, body);
+    messagesEl.appendChild(pending);
+  }
+
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
